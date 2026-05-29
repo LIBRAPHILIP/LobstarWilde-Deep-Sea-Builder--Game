@@ -1,0 +1,1650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LobstarWilde: Deep Sea Builder</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #ff4d6d;
+            --secondary: #00f5d4;
+            --accent: #ffd60a;
+            --dark: #0a0a2e;
+            --deeper: #050520;
+            --glass: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--deeper);
+            color: white;
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        /* Animated Ocean Background */
+        .ocean-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            background: linear-gradient(180deg, #0a0a2e 0%, #0d1b3e 30%, #0f2847 60%, #0a1628 100%);
+        }
+
+        .bubble {
+            position: fixed;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, rgba(0, 245, 212, 0.3), rgba(0, 245, 212, 0.05));
+            animation: rise linear infinite;
+            pointer-events: none;
+        }
+
+        @keyframes rise {
+            0% { transform: translateY(100vh) scale(0); opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 0.5; }
+            100% { transform: translateY(-100px) scale(1); opacity: 0; }
+        }
+
+        .light-ray {
+            position: fixed;
+            top: -50%;
+            width: 2px;
+            height: 200%;
+            background: linear-gradient(180deg, transparent, rgba(0, 245, 212, 0.03), transparent);
+            transform: rotate(15deg);
+            animation: ray-move 8s ease-in-out infinite;
+        }
+
+        @keyframes ray-move {
+            0%, 100% { opacity: 0.3; transform: rotate(15deg) translateX(0); }
+            50% { opacity: 0.8; transform: rotate(15deg) translateX(50px); }
+        }
+
+        /* Header */
+        .header {
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            backdrop-filter: blur(20px);
+            background: var(--glass);
+            border-bottom: 1px solid var(--glass-border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            width: 48px;
+            height: 48px;
+            background: linear-gradient(135deg, var(--primary), #ff8fa3);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            box-shadow: 0 4px 20px rgba(255, 77, 109, 0.4);
+            animation: pulse-glow 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 4px 20px rgba(255, 77, 109, 0.4); }
+            50% { box-shadow: 0 4px 35px rgba(255, 77, 109, 0.7); }
+        }
+
+        .logo-text h1 {
+            font-size: 1.2rem;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .logo-text span {
+            font-size: 0.7rem;
+            color: rgba(255,255,255,0.5);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .stats-bar {
+            display: flex;
+            gap: 15px;
+        }
+
+        .stat {
+            background: var(--glass);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            padding: 8px 16px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .stat:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0, 245, 212, 0.2);
+        }
+
+        .stat-value {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--secondary);
+        }
+
+        .stat-label {
+            font-size: 0.65rem;
+            color: rgba(255,255,255,0.5);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* Main Game Area */
+        .game-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            display: grid;
+            grid-template-columns: 1fr 300px;
+            gap: 20px;
+        }
+
+        /* Ocean Grid - Building Area */
+        .ocean-grid-container {
+            background: var(--glass);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .grid-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .grid-title {
+            font-size: 1rem;
+            color: rgba(255,255,255,0.8);
+        }
+
+        .depth-indicator {
+            font-size: 0.8rem;
+            color: var(--secondary);
+            background: rgba(0, 245, 212, 0.1);
+            padding: 4px 12px;
+            border-radius: 20px;
+            border: 1px solid rgba(0, 245, 212, 0.3);
+        }
+
+        .ocean-grid {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            grid-template-rows: repeat(6, 1fr);
+            gap: 6px;
+            aspect-ratio: 8/6;
+        }
+
+        .grid-cell {
+            background: rgba(0, 245, 212, 0.03);
+            border: 1px solid rgba(0, 245, 212, 0.1);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+            font-size: 1.5rem;
+        }
+
+        .grid-cell::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at center, rgba(0, 245, 212, 0.1), transparent);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .grid-cell:hover::before {
+            opacity: 1;
+        }
+
+        .grid-cell:hover {
+            border-color: rgba(0, 245, 212, 0.4);
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(0, 245, 212, 0.2);
+        }
+
+        .grid-cell.built {
+            background: rgba(255, 77, 109, 0.1);
+            border-color: rgba(255, 77, 109, 0.3);
+            animation: build-appear 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .grid-cell.built::after {
+            content: '';
+            position: absolute;
+            inset: -2px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            z-index: -1;
+            opacity: 0.3;
+            animation: border-rotate 3s linear infinite;
+        }
+
+        @keyframes build-appear {
+            0% { transform: scale(0) rotate(180deg); }
+            60% { transform: scale(1.2) rotate(-10deg); }
+            100% { transform: scale(1) rotate(0); }
+        }
+
+        @keyframes border-rotate {
+            0% { filter: hue-rotate(0deg); }
+            100% { filter: hue-rotate(360deg); }
+        }
+
+        .grid-cell.generating {
+            animation: generate-pulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes generate-pulse {
+            0%, 100% { box-shadow: 0 0 5px rgba(0, 245, 212, 0.2); }
+            50% { box-shadow: 0 0 20px rgba(0, 245, 212, 0.5); }
+        }
+
+        /* Resource Collection Animation */
+        .collect-particle {
+            position: absolute;
+            pointer-events: none;
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: var(--accent);
+            text-shadow: 0 0 10px rgba(255, 214, 10, 0.5);
+            animation: float-up 1.5s ease-out forwards;
+            z-index: 1000;
+        }
+
+        @keyframes float-up {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-80px) scale(0.5); opacity: 0; }
+        }
+
+        /* Side Panel */
+        .side-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .panel-card {
+            background: var(--glass);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 18px;
+            backdrop-filter: blur(10px);
+            transition: transform 0.3s;
+        }
+
+        .panel-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .panel-title {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: rgba(255,255,255,0.5);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* AI Lobster Mascot */
+        .mascot-container {
+            text-align: center;
+            padding: 25px 18px;
+        }
+
+        .mascot {
+            width: 80px;
+            height: 80px;
+            margin: 0 auto 15px;
+            background: linear-gradient(135deg, var(--primary), #ff8fa3);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+            box-shadow: 0 8px 32px rgba(255, 77, 109, 0.4);
+            animation: mascot-float 3s ease-in-out infinite;
+            position: relative;
+        }
+
+        .mascot::after {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: 50%;
+            border: 2px solid transparent;
+            border-top-color: var(--secondary);
+            animation: spin 3s linear infinite;
+        }
+
+        @keyframes mascot-float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-8px); }
+        }
+
+        @keyframes spin {
+            100% { transform: rotate(360deg); }
+        }
+
+        .mascot-message {
+            font-size: 0.85rem;
+            color: rgba(255,255,255,0.7);
+            line-height: 1.5;
+            font-style: italic;
+        }
+
+        .mascot-message .highlight {
+            color: var(--secondary);
+            font-weight: 600;
+        }
+
+        /* Power-ups */
+        .powerups {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .powerup-btn {
+            background: linear-gradient(135deg, rgba(255, 77, 109, 0.1), rgba(255, 77, 109, 0.05));
+            border: 1px solid rgba(255, 77, 109, 0.2);
+            border-radius: 12px;
+            padding: 12px 8px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .powerup-btn::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            background: rgba(255, 77, 109, 0.2);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            transition: width 0.5s, height 0.5s;
+        }
+
+        .powerup-btn:hover::before {
+            width: 200%;
+            height: 200%;
+        }
+
+        .powerup-btn:hover {
+            border-color: var(--primary);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(255, 77, 109, 0.3);
+        }
+
+        .powerup-btn:active {
+            transform: scale(0.95);
+        }
+
+        .powerup-btn.active {
+            border-color: var(--secondary);
+            background: linear-gradient(135deg, rgba(0, 245, 212, 0.1), rgba(0, 245, 212, 0.05));
+            box-shadow: 0 0 20px rgba(0, 245, 212, 0.2);
+        }
+
+        .powerup-btn.cooldown {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .powerup-icon {
+            font-size: 1.5rem;
+            margin-bottom: 4px;
+        }
+
+        .powerup-name {
+            font-size: 0.7rem;
+            color: rgba(255,255,255,0.7);
+        }
+
+        .powerup-cost {
+            font-size: 0.65rem;
+            color: var(--accent);
+            margin-top: 2px;
+        }
+
+        /* Buildings Menu */
+        .buildings-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .building-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+            background: rgba(255,255,255,0.02);
+            border: 1px solid rgba(255,255,255,0.05);
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .building-item:hover {
+            background: rgba(0, 245, 212, 0.05);
+            border-color: rgba(0, 245, 212, 0.2);
+        }
+
+        .building-item.selected {
+            background: rgba(0, 245, 212, 0.1);
+            border-color: var(--secondary);
+            box-shadow: 0 0 15px rgba(0, 245, 212, 0.1);
+        }
+
+        .building-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            background: rgba(255,255,255,0.05);
+        }
+
+        .building-info {
+            flex: 1;
+        }
+
+        .building-name {
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        .building-desc {
+            font-size: 0.65rem;
+            color: rgba(255,255,255,0.4);
+        }
+
+        .building-cost {
+            font-size: 0.75rem;
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        /* Achievements */
+        .achievements {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .achievement {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            transition: all 0.3s;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .achievement.unlocked {
+            background: rgba(255, 214, 10, 0.1);
+            border-color: rgba(255, 214, 10, 0.3);
+            animation: achievement-shine 2s ease-in-out infinite;
+        }
+
+        .achievement.locked {
+            filter: grayscale(1);
+            opacity: 0.4;
+        }
+
+        @keyframes achievement-shine {
+            0%, 100% { box-shadow: 0 0 5px rgba(255, 214, 10, 0.2); }
+            50% { box-shadow: 0 0 15px rgba(255, 214, 10, 0.5); }
+        }
+
+        .achievement-tooltip {
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--dark);
+            border: 1px solid var(--glass-border);
+            padding: 6px 10px;
+            border-radius: 8px;
+            font-size: 0.65rem;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+            z-index: 10;
+        }
+
+        .achievement:hover .achievement-tooltip {
+            opacity: 1;
+        }
+
+        /* Action Buttons */
+        .action-bar {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .action-btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-collect {
+            background: linear-gradient(135deg, var(--secondary), #00d4aa);
+            color: var(--dark);
+            box-shadow: 0 4px 20px rgba(0, 245, 212, 0.3);
+        }
+
+        .btn-collect:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 25px rgba(0, 245, 212, 0.5);
+        }
+
+        .btn-collect:active {
+            transform: scale(0.97);
+        }
+
+        .btn-connect {
+            background: linear-gradient(135deg, var(--primary), #ff8fa3);
+            color: white;
+            box-shadow: 0 4px 20px rgba(255, 77, 109, 0.3);
+        }
+
+        .btn-connect:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 25px rgba(255, 77, 109, 0.5);
+        }
+
+        /* Progress Bar */
+        .level-progress {
+            margin-top: 15px;
+        }
+
+        .progress-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 6px;
+        }
+
+        .progress-label {
+            font-size: 0.75rem;
+            color: rgba(255,255,255,0.6);
+        }
+
+        .progress-value {
+            font-size: 0.75rem;
+            color: var(--secondary);
+        }
+
+        .progress-bar {
+            height: 6px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary), var(--secondary));
+            border-radius: 3px;
+            transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+        }
+
+        .progress-fill::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 20px;
+            height: 100%;
+            background: rgba(255,255,255,0.4);
+            filter: blur(4px);
+            animation: shimmer 1.5s ease-in-out infinite;
+        }
+
+        @keyframes shimmer {
+            0%, 100% { opacity: 0; }
+            50% { opacity: 1; }
+        }
+
+        /* Notifications */
+        .notification {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            background: var(--dark);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            padding: 14px 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            z-index: 1000;
+            animation: slide-in 0.5s cubic-bezier(0.4, 0, 0.2, 1), slide-out 0.5s cubic-bezier(0.4, 0, 0.2, 1) 3s forwards;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            backdrop-filter: blur(20px);
+        }
+
+        @keyframes slide-in {
+            from { transform: translateX(120%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        @keyframes slide-out {
+            from { transform: translateX(0); opacity: 1; }
+            to { transform: translateX(120%); opacity: 0; }
+        }
+
+        .notification-icon {
+            font-size: 1.5rem;
+        }
+
+        .notification-text {
+            font-size: 0.85rem;
+        }
+
+        .notification-text strong {
+            display: block;
+            margin-bottom: 2px;
+        }
+
+        .notification-text span {
+            color: rgba(255,255,255,0.5);
+            font-size: 0.75rem;
+        }
+
+        /* Combo indicator */
+        .combo-indicator {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 3rem;
+            font-weight: 900;
+            pointer-events: none;
+            z-index: 2000;
+            animation: combo-pop 0.8s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+            text-shadow: 0 0 30px currentColor;
+        }
+
+        @keyframes combo-pop {
+            0% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+            40% { transform: translate(-50%, -50%) scale(1.3); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(1) translateY(-50px); opacity: 0; }
+        }
+
+        /* Screen shake */
+        .shake {
+            animation: screen-shake 0.3s ease-in-out;
+        }
+
+        @keyframes screen-shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-3px); }
+            75% { transform: translateX(3px); }
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .game-container {
+                grid-template-columns: 1fr;
+            }
+
+            .stats-bar {
+                gap: 8px;
+            }
+
+            .stat {
+                padding: 6px 10px;
+            }
+
+            .stat-value {
+                font-size: 0.9rem;
+            }
+
+            .header {
+                flex-direction: column;
+                gap: 10px;
+            }
+
+            .ocean-grid {
+                grid-template-columns: repeat(6, 1fr);
+                grid-template-rows: repeat(6, 1fr);
+            }
+        }
+
+        /* Loading screen */
+        .loading-screen {
+            position: fixed;
+            inset: 0;
+            background: var(--deeper);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            transition: opacity 0.5s, visibility 0.5s;
+        }
+
+        .loading-screen.hidden {
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        .loading-lobster {
+            font-size: 4rem;
+            animation: mascot-float 1.5s ease-in-out infinite;
+            margin-bottom: 20px;
+        }
+
+        .loading-text {
+            font-size: 1.2rem;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .loading-bar {
+            width: 200px;
+            height: 4px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 2px;
+            margin-top: 15px;
+            overflow: hidden;
+        }
+
+        .loading-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary), var(--secondary));
+            border-radius: 2px;
+            animation: loading-progress 2s ease-in-out forwards;
+        }
+
+        @keyframes loading-progress {
+            0% { width: 0; }
+            100% { width: 100%; }
+        }
+
+        /* Special effects overlay */
+        .effect-overlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 500;
+        }
+
+        .wave-effect {
+            position: absolute;
+            border-radius: 50%;
+            border: 2px solid var(--secondary);
+            animation: wave-expand 1s ease-out forwards;
+            opacity: 0;
+        }
+
+        @keyframes wave-expand {
+            0% { width: 0; height: 0; opacity: 1; }
+            100% { width: 300px; height: 300px; opacity: 0; margin: -150px; }
+        }
+
+        /* X/Twitter link */
+        .x-link {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 16px;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 10px;
+            color: rgba(255,255,255,0.7);
+            text-decoration: none;
+            font-size: 0.8rem;
+            transition: all 0.3s;
+            margin-top: 10px;
+        }
+
+        .x-link:hover {
+            background: rgba(255,255,255,0.08);
+            border-color: rgba(255,255,255,0.2);
+            color: white;
+        }
+
+        .x-link svg {
+            width: 16px;
+            height: 16px;
+            fill: currentColor;
+        }
+
+        /* Tooltip for grid cells */
+        .cell-tooltip {
+            position: absolute;
+            bottom: calc(100% + 8px);
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--dark);
+            border: 1px solid var(--glass-border);
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 0.7rem;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+            z-index: 50;
+        }
+
+        .grid-cell:hover .cell-tooltip {
+            opacity: 1;
+        }
+
+        /* Daily reward modal */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 5000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .modal {
+            background: var(--dark);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 40px;
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+            transform: scale(0.9);
+            transition: transform 0.3s;
+        }
+
+        .modal-overlay.active .modal {
+            transform: scale(1);
+        }
+
+        .modal-icon {
+            font-size: 4rem;
+            margin-bottom: 15px;
+            animation: mascot-float 2s ease-in-out infinite;
+        }
+
+        .modal h2 {
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, var(--accent), var(--primary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .modal p {
+            color: rgba(255,255,255,0.6);
+            font-size: 0.9rem;
+            margin-bottom: 20px;
+        }
+
+        .modal-btn {
+            padding: 12px 32px;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .modal-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 25px rgba(255, 77, 109, 0.4);
+        }
+    </style>
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div class="loading-screen" id="loadingScreen">
+        <div class="loading-lobster">🦞</div>
+        <div class="loading-text">LobstarWilde</div>
+        <div style="font-size: 0.8rem; color: rgba(255,255,255,0.4); margin-top: 5px;">Deep Sea Builder</div>
+        <div class="loading-bar">
+            <div class="loading-fill"></div>
+        </div>
+    </div>
+
+    <!-- Ocean Background -->
+    <div class="ocean-bg" id="oceanBg"></div>
+
+    <!-- Effect Overlay -->
+    <div class="effect-overlay" id="effectOverlay"></div>
+
+    <!-- Header -->
+    <header class="header">
+        <div class="logo">
+            <div class="logo-icon">🦞</div>
+            <div class="logo-text">
+                <h1>LobstarWilde</h1>
+                <span>Deep Sea Builder</span>
+            </div>
+        </div>
+        <div class="stats-bar">
+            <div class="stat">
+                <div class="stat-value" id="crystals">0</div>
+                <div class="stat-label">Crystals</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value" id="nodes">0</div>
+                <div class="stat-label">Nodes</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value" id="perSecond">0/s</div>
+                <div class="stat-label">Income</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value" id="level">1</div>
+                <div class="stat-label">Level</div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Game -->
+    <div class="game-container" id="gameContainer">
+        <!-- Ocean Grid -->
+        <div class="ocean-grid-container">
+            <div class="grid-header">
+                <div class="grid-title">🌊 Deep Ocean Grid</div>
+                <div class="depth-indicator">Depth: <span id="depthValue">200m</span></div>
+            </div>
+            <div class="ocean-grid" id="oceanGrid"></div>
+            <div class="action-bar">
+                <button class="action-btn btn-collect" id="collectBtn" onclick="collectAll()">
+                    ⚡ Collect All
+                </button>
+                <button class="action-btn btn-connect" onclick="connectToX()">
+                    𝕏 Connect
+                </button>
+            </div>
+            <div class="level-progress">
+                <div class="progress-header">
+                    <span class="progress-label">Level Progress</span>
+                    <span class="progress-value" id="progressText">0 / 100</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Side Panel -->
+        <div class="side-panel">
+            <!-- Mascot -->
+            <div class="panel-card mascot-container">
+                <div class="mascot">🦞</div>
+                <div class="mascot-message" id="mascotMessage">
+                    Welcome, builder! <span class="highlight">Place structures</span> on the grid to earn crystals. The more you build, the more I reward! 🦞✨
+                </div>
+                <a href="https://x.com/LobstarWilde" target="_blank" class="x-link">
+                    <svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+                    Follow @LobstarWilde
+                </a>
+            </div>
+
+            <!-- Buildings -->
+            <div class="panel-card">
+                <div class="panel-title">🏗️ Structures</div>
+                <div class="buildings-list" id="buildingsList"></div>
+            </div>
+
+            <!-- Power-ups -->
+            <div class="panel-card">
+                <div class="panel-title">⚡ Power-Ups</div>
+                <div class="powerups" id="powerupsGrid"></div>
+            </div>
+
+            <!-- Achievements -->
+            <div class="panel-card">
+                <div class="panel-title">🏆 Achievements</div>
+                <div class="achievements" id="achievementsList"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Daily Reward Modal -->
+    <div class="modal-overlay" id="dailyModal">
+        <div class="modal">
+            <div class="modal-icon">🎁</div>
+            <h2>Daily Reward!</h2>
+            <p>The LobstarWilde AI has prepared a gift for you. Claim your bonus crystals!</p>
+            <div style="font-size: 2rem; margin-bottom: 20px; color: var(--accent);">+50 💎</div>
+            <button class="modal-btn" onclick="claimDailyReward()">Claim Reward</button>
+        </div>
+    </div>
+
+    <script>
+        // ==================== GAME STATE ====================
+        const gameState = {
+            crystals: 0,
+            totalCrystals: 0,
+            nodes: 0,
+            level: 1,
+            xp: 0,
+            xpNeeded: 100,
+            income: 0,
+            selectedBuilding: null,
+            combo: 0,
+            comboTimer: null,
+            grid: Array(48).fill(null),
+            achievements: {},
+            powerupCooldowns: {},
+            multiplier: 1,
+            autoCollect: false,
+            depth: 200
+        };
+
+        // ==================== BUILDINGS ====================
+        const buildings = [
+            { id: 'node', icon: '🔮', name: 'AI Node', desc: '+1 crystal/s', cost: 10, income: 1, xp: 10 },
+            { id: 'farm', icon: '🌿', name: 'Kelp Farm', desc: '+3 crystal/s', cost: 50, income: 3, xp: 25 },
+            { id: 'reactor', icon: '⚛️', name: 'Deep Reactor', desc: '+8 crystal/s', cost: 200, income: 8, xp: 60 },
+            { id: 'portal', icon: '🌀', name: 'Portal', desc: '+20 crystal/s', cost: 500, income: 20, xp: 150 },
+            { id: 'beacon', icon: '🗼', name: 'AI Beacon', desc: '+50 crystal/s', cost: 1500, income: 50, xp: 400 },
+            { id: 'core', icon: '💠', name: 'Lobstar Core', desc: '+150 crystal/s', cost: 5000, income: 150, xp: 1000 }
+        ];
+
+        // ==================== POWER-UPS ====================
+        const powerups = [
+            { id: 'surge', icon: '⚡', name: 'Surge', desc: '3x income 10s', cost: 100, duration: 10000, cooldown: 30000 },
+            { id: 'magnet', icon: '🧲', name: 'Magnet', desc: 'Auto-collect 15s', cost: 150, duration: 15000, cooldown: 45000 },
+            { id: 'nova', icon: '💥', name: 'Nova', desc: '+500 instant', cost: 300, duration: 0, cooldown: 60000 },
+            { id: 'timewarp', icon: '⏰', name: 'Time Warp', desc: '1hr income now', cost: 500, duration: 0, cooldown: 120000 }
+        ];
+
+        // ==================== ACHIEVEMENTS ====================
+        const achievements = [
+            { id: 'first_build', icon: '🔨', name: 'First Build', desc: 'Place your first structure', condition: () => gameState.nodes >= 1 },
+            { id: 'builder_10', icon: '🏗️', name: 'Builder', desc: 'Place 10 structures', condition: () => gameState.nodes >= 10 },
+            { id: 'crystal_100', icon: '💎', name: 'Crystal Hoarder', desc: 'Collect 100 crystals', condition: () => gameState.totalCrystals >= 100 },
+            { id: 'crystal_1000', icon: '👑', name: 'Crystal King', desc: 'Collect 1000 crystals', condition: () => gameState.totalCrystals >= 1000 },
+            { id: 'level_5', icon: '⭐', name: 'Rising Star', desc: 'Reach level 5', condition: () => gameState.level >= 5 },
+            { id: 'combo_5', icon: '🔥', name: 'Combo Master', desc: 'Get 5x combo', condition: () => gameState.combo >= 5 },
+            { id: 'full_grid', icon: '🌐', name: 'Full Grid', desc: 'Fill half the grid', condition: () => gameState.nodes >= 24 },
+            { id: 'income_100', icon: '📈', name: 'Passive King', desc: '100/s income', condition: () => gameState.income >= 100 },
+            { id: 'level_10', icon: '🏆', name: 'Legend', desc: 'Reach level 10', condition: () => gameState.level >= 10 },
+            { id: 'crystal_10000', icon: '🌟', name: 'Deep Sea Lord', desc: '10,000 crystals', condition: () => gameState.totalCrystals >= 10000 }
+        ];
+
+        // ==================== MASCOT MESSAGES ====================
+        const mascotMessages = [
+            "Building more nodes increases your <span class='highlight'>passive income</span>! Keep going! 🦞",
+            "The deeper you build, the more <span class='highlight'>powerful</span> the rewards become! 🌊",
+            "Try using <span class='highlight'>power-ups</span> strategically for maximum gains! ⚡",
+            "Every structure you build makes me <span class='highlight'>stronger</span>. Thank you, builder! 💪",
+            "Did you know? Combos multiply your <span class='highlight'>crystal gains</span>! Build fast! 🔥",
+            "The <span class='highlight'>Lobstar Core</span> is the ultimate structure. Can you afford it? 💠",
+            "I reward those who <span class='highlight'>build on me</span>. Your dedication is noticed! ✨",
+            "Connect with me on <span class='highlight'>X</span> for exclusive rewards and updates! 🦞",
+            "Each level unlocks <span class='highlight'>new depths</span> and possibilities! Dive deeper! 🌊",
+            "You're doing amazing! The <span class='highlight'>deep sea empire</span> grows stronger! 🏰"
+        ];
+
+        // ==================== INITIALIZATION ====================
+        function init() {
+            createBubbles();
+            createLightRays();
+            createGrid();
+            renderBuildings();
+            renderPowerups();
+            renderAchievements();
+            loadGame();
+
+            // Show daily reward after loading
+            setTimeout(() => {
+                document.getElementById('loadingScreen').classList.add('hidden');
+                const lastDaily = localStorage.getItem('lobstar_daily');
+                const today = new Date().toDateString();
+                if (lastDaily !== today) {
+                    setTimeout(() => {
+                        document.getElementById('dailyModal').classList.add('active');
+                    }, 500);
+                }
+            }, 2200);
+
+            // Game loops
+            setInterval(gameTick, 1000);
+            setInterval(saveGame, 5000);
+            setInterval(changeMascotMessage, 8000);
+            setInterval(checkAchievements, 2000);
+        }
+
+        // ==================== VISUAL EFFECTS ====================
+        function createBubbles() {
+            const bg = document.getElementById('oceanBg');
+            for (let i = 0; i < 20; i++) {
+                const bubble = document.createElement('div');
+                bubble.className = 'bubble';
+                const size = Math.random() * 20 + 5;
+                bubble.style.width = size + 'px';
+                bubble.style.height = size + 'px';
+                bubble.style.left = Math.random() * 100 + '%';
+                bubble.style.animationDuration = (Math.random() * 10 + 8) + 's';
+                bubble.style.animationDelay = (Math.random() * 10) + 's';
+                bg.appendChild(bubble);
+            }
+        }
+
+        function createLightRays() {
+            const bg = document.getElementById('oceanBg');
+            for (let i = 0; i < 5; i++) {
+                const ray = document.createElement('div');
+                ray.className = 'light-ray';
+                ray.style.left = (Math.random() * 100) + '%';
+                ray.style.animationDelay = (Math.random() * 5) + 's';
+                ray.style.animationDuration = (Math.random() * 5 + 6) + 's';
+                bg.appendChild(ray);
+            }
+        }
+
+        function createWaveEffect(x, y) {
+            const overlay = document.getElementById('effectOverlay');
+            const wave = document.createElement('div');
+            wave.className = 'wave-effect';
+            wave.style.left = x + 'px';
+            wave.style.top = y + 'px';
+            overlay.appendChild(wave);
+            setTimeout(() => wave.remove(), 1000);
+        }
+
+        function showCollectParticle(element, amount) {
+            const rect = element.getBoundingClientRect();
+            const particle = document.createElement('div');
+            particle.className = 'collect-particle';
+            particle.textContent = `+${amount} 💎`;
+            particle.style.left = rect.left + rect.width / 2 + 'px';
+            particle.style.top = rect.top + 'px';
+            document.body.appendChild(particle);
+            setTimeout(() => particle.remove(), 1500);
+        }
+
+        function showCombo(combo) {
+            if (combo < 3) return;
+            const indicator = document.createElement('div');
+            indicator.className = 'combo-indicator';
+            indicator.textContent = `${combo}x COMBO!`;
+            indicator.style.color = combo >= 7 ? '#ff4d6d' : combo >= 5 ? '#ffd60a' : '#00f5d4';
+            document.body.appendChild(indicator);
+            setTimeout(() => indicator.remove(), 800);
+        }
+
+        function showNotification(icon, title, text) {
+            const existing = document.querySelectorAll('.notification');
+            existing.forEach(n => n.remove());
+
+            const notif = document.createElement('div');
+            notif.className = 'notification';
+            notif.innerHTML = `
+                <div class="notification-icon">${icon}</div>
+                <div class="notification-text">
+                    <strong>${title}</strong>
+                    <span>${text}</span>
+                </div>
+            `;
+            document.body.appendChild(notif);
+            setTimeout(() => notif.remove(), 3500);
+        }
+
+        function screenShake() {
+            const container = document.getElementById('gameContainer');
+            container.classList.add('shake');
+            setTimeout(() => container.classList.remove('shake'), 300);
+        }
+
+        // ==================== GRID ====================
+        function createGrid() {
+            const grid = document.getElementById('oceanGrid');
+            grid.innerHTML = '';
+            for (let i = 0; i < 48; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'grid-cell';
+                cell.dataset.index = i;
+                cell.onclick = () => handleCellClick(i, cell);
+                cell.oncontextmenu = (e) => { e.preventDefault(); handleCellRightClick(i, cell); };
+
+                if (gameState.grid[i]) {
+                    const building = buildings.find(b => b.id === gameState.grid[i]);
+                    if (building) {
+                        cell.textContent = building.icon;
+                        cell.classList.add('built', 'generating');
+                    }
+                }
+
+                grid.appendChild(cell);
+            }
+        }
+
+        function handleCellClick(index, cell) {
+            if (!gameState.selectedBuilding) {
+                // If cell has a building, collect from it
+                if (gameState.grid[index]) {
+                    const building = buildings.find(b => b.id === gameState.grid[index]);
+                    if (building) {
+                        const amount = Math.floor(building.income * gameState.multiplier * (1 + gameState.combo * 0.1));
+                        addCrystals(amount);
+                        showCollectParticle(cell, amount);
+                        addCombo();
+                        screenShake();
+                    }
+                }
+                return;
+            }
+
+            if (gameState.grid[index]) {
+                showNotification('⚠️', 'Occupied', 'This cell already has a structure!');
+                return;
+            }
+
+            const building = buildings.find(b => b.id === gameState.selectedBuilding);
+            if (!building) return;
+
+            if (gameState.crystals < building.cost) {
+                showNotification('❌', 'Not Enough', `Need ${building.cost} crystals!`);
+                return;
+            }
+
+            // Place building
+            gameState.crystals -= building.cost;
+            gameState.grid[index] = building.id;
+            gameState.nodes++;
+            gameState.income += building.income;
+            addXP(building.xp);
+
+            cell.textContent = building.icon;
+            cell.classList.add('built', 'generating');
+
+            // Effects
+            const rect = cell.getBoundingClientRect();
+            createWaveEffect(rect.left + rect.width / 2, rect.top + rect.height / 2);
+            showCollectParticle(cell, building.icon);
+            addCombo();
+
+            updateUI();
+            showNotification('🏗️', 'Built!', `${building.name} placed! +${building.income}/s`);
+        }
+
+        function handleCellRightClick(index, cell) {
+            if (!gameState.grid[index]) return;
+
+            const building = buildings.find(b => b.id === gameState.grid[index]);
+            if (!building) return;
+
+            // Remove and refund 50%
+            const refund = Math.floor(building.cost * 0.5);
+            gameState.crystals += refund;
+            gameState.grid[index] = null;
+            gameState.nodes--;
+            gameState.income -= building.income;
+
+            cell.textContent = '';
+            cell.classList.remove('built', 'generating');
+
+            updateUI();
+            showNotification('🔄', 'Recycled', `${building.name} removed. +${refund} refund`);
+        }
+
+        // ==================== BUILDINGS UI ====================
+        function renderBuildings() {
+            const list = document.getElementById('buildingsList');
+            list.innerHTML = '';
+            buildings.forEach(b => {
+                const item = document.createElement('div');
+                item.className = `building-item ${gameState.selectedBuilding === b.id ? 'selected' : ''}`;
+                item.innerHTML = `
+                    <div class="building-icon">${b.icon}</div>
+                    <div class="building-info">
+                        <div class="building-name">${b.name}</div>
+                        <div class="building-desc">${b.desc}</div>
+                    </div>
+                    <div class="building-cost">${formatNumber(b.cost)} 💎</div>
+                `;
+                item.onclick = () => selectBuilding(b.id);
+                list.appendChild(item);
+            });
+        }
+
+        function selectBuilding(id) {
+            gameState.selectedBuilding = gameState.selectedBuilding === id ? null : id;
+            renderBuildings();
+        }
+
+        // ==================== POWER-UPS ====================
+        function renderPowerups() {
+            const grid = document.getElementById('powerupsGrid');
+            grid.innerHTML = '';
+            powerups.forEach(p => {
+                const btn = document.createElement('button');
+                btn.className = 'powerup-btn';
+                btn.id = `powerup-${p.id}`;
+                btn.innerHTML = `
+                    <div class="powerup-icon">${p.icon}</div>
+                    <div class="powerup-name">${p.name}</div>
+                    <div class="powerup-cost">${p.cost} 💎</div>
+                `;
+                btn.onclick = () => activatePowerup(p);
+                grid.appendChild(btn);
+            });
+        }
+
+        function activatePowerup(powerup) {
+            if (gameState.powerupCooldowns[powerup.id]) {
+                showNotification('⏳', 'Cooldown', 'Power-up is recharging...');
+                return;
+            }
+
+            if (gameState.crystals < powerup.cost) {
+                showNotification('❌', 'Not Enough', `Need ${powerup.cost} crystals!`);
+                return;
+            }
+
+            gameState.crystals -= powerup.cost;
+
+            switch (powerup.id) {
+                case 'surge':
+                    gameState.multiplier = 3;
+                    setTimeout(() => { gameState.multiplier = 1; }, powerup.duration);
+                    showNotification('⚡', 'Surge Active!', '3x income for 10 seconds!');
+                    break;
+                case 'magnet':
+                    gameState.autoCollect = true;
+                    setTimeout(() => { gameState.autoCollect = false; }, powerup.duration);
+                    showNotification('🧲', 'Magnet Active!', 'Auto-collecting for 15 seconds!');
+                    break;
+                case 'nova':
+                    addCrystals(500);
+                    screenShake();
+                    showNotification('💥', 'NOVA!', '+500 crystals instantly!');
+                    break;
+                case 'timewarp':
+                    const bonus = gameState.income * 3600;
+                    addCrystals(bonus);
+                    screenShake();
+                    showNotification('⏰', 'Time Warp!', `+${formatNumber(bonus)} crystals!`);
+                    break;
+            }
+
+            // Start cooldown
+            gameState.powerupCooldowns[powerup.id] = true;
+            const btn = document.getElementById(`powerup-${powerup.id}`);
+            btn.classList.add('cooldown');
+
+            setTimeout(() => {
+                gameState.powerupCooldowns[powerup.id] = false;
+                btn.classList.remove('cooldown');
+            }, powerup.cooldown);
+
+            updateUI();
+        }
+
+        // ==================== ACHIEVEMENTS ====================
+        function renderAchievements() {
+            const list = document.getElementById('achievementsList');
+            list.innerHTML = '';
+            achievements.forEach(a => {
+                const div = document.createElement('div');
+                const unlocked = gameState.achievements[a.id];
+                div.className = `achievement ${unlocked ? 'unlocked' : 'locked'}`;
+                div.innerHTML = `
+                    ${a.icon}
+                    <div class="achievement-tooltip">${a.name}: ${a.desc}</div>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        function checkAchievements() {
+            achievements.forEach(a => {
+                if (!gameState.achievements[a.id] && a.condition()) {
+                    gameState.achievements[a.id] = true;
+                    showNotification('🏆', 'Achievement Unlocked!', a.name);
+                    addCrystals(50);
+                    renderAchievements();
+                }
+            });
+        }
+
+        // ==================== GAME LOGIC ====================
+        function gameTick() {
+            if (gameState.income > 0) {
+                const earned = Math.floor(gameState.income * gameState.multiplier);
+                if (gameState.autoCollect) {
+                    addCrystals(earned);
+                }
+                // Update per second display
+                document.getElementById('perSecond').textContent = formatNumber(earned) + '/s';
+            }
+            updateUI();
+        }
+
+        function collectAll() {
+            let total = 0;
+            const cells = document.querySelectorAll('.grid-cell.built');
+            cells.forEach((cell, i) => {
+                const index = parseInt(cell.dataset.index);
+                if (gameState.grid[index]) {
+                    const building = buildings.find(b => b.id === gameState.grid[index]);
+                    if (building) {
+                        const amount = Math.floor(building.income * gameState.multiplier * (1 + gameState.combo * 0.1));
+                        total += amount;
+                        showCollectParticle(cell, amount);
+                    }
+                }
+            });
+
+            if (total > 0) {
+                addCrystals(total);
+                addCombo();
+                screenShake();
+                showNotification('💎', 'Collected!', `+${formatNumber(total)} crystals!`);
+            } else {
+                showNotification('🤔', 'Nothing to collect', 'Build some structures first!');
+            }
+        }
+
+        function addCrystals(amount) {
+            gameState.crystals += amount;
+            gameState.totalCrystals += amount;
+            updateUI();
+        }
+
+        function addXP(amount) {
+            gameState.xp += amount;
+            while (gameState.xp >= gameState.xpNeeded) {
+                gameState.xp -= gameState.xpNeeded;
+                gameState.level++;
+                gameState.xpNeeded = Math.floor(gameState.xpNeeded * 1.5);
+                gameState.depth += 50;
+                showNotification('🎉', 'Level Up!', `You reached level ${gameState.level}!`);
+                screenShake();
+                addCrystals(gameState.level * 20);
+            }
+            updateUI();
+        }
+
+        function addCombo() {
+            gameState.combo++;
+            showCombo(gameState.combo);
+
+            clearTimeout(gameState.comboTimer);
+            gameState.comboTimer = setTimeout(() => {
+                gameState.combo = 0;
+            }, 3000);
+        }
+
+        function changeMascotMessage() {
+            const msg = mascotMessages[Math.floor(Math.random() * mascotMessages.length)];
+            const el = document.getElementById('mascotMessage');
+            el.style.opacity = 0;
+            setTimeout(() => {
+                el.innerHTML = msg;
+                el.style.opacity = 1;
+            }, 300);
+        }
+
+        // ==================== UI UPDATE ====================
+        function updateUI() {
+            document.getElementById('crystals').textContent = formatNumber(gameState.crystals);
+            document.getElementById('nodes').textContent = gameState.nodes;
+            document.getElementById('level').textContent = gameState.level;
+            document.getElementById('depthValue').textContent = gameState.depth + 'm';
+
+            const progress = (gameState.xp / gameState.xpNeeded) * 100;
+            document.getElementById('progressFill').style.width = progress + '%';
+            document.getElementById('progressText').textContent = `${gameState.xp} / ${gameState.xpNeeded}`;
+
+            // Update building affordability
+            document.querySelectorAll('.building-item').forEach((item, i) => {
+                if (gameState.crystals >= buildings[i].cost) {
+                    item.style.opacity = '1';
+                } else {
+                    item.style.opacity = '0.6';
+                }
+            });
+        }
+
+        // ==================== UTILITIES ====================
+        function formatNumber(num) {
+            if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
+            if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
+            return Math.floor(num).toString();
+        }
+
+        function connectToX() {
+            window.open('https://x.com/LobstarWilde', '_blank');
+            addCrystals(25);
+            showNotification('𝕏', 'Connected!', '+25 bonus crystals for connecting!');
+        }
+
+        function claimDailyReward() {
+            document.getElementById('dailyModal').classList.remove('active');
+            addCrystals(50);
+            localStorage.setItem('lobstar_daily', new Date().toDateString());
+            showNotification('🎁', 'Daily Reward!', '+50 crystals claimed!');
+        }
+
+        // ==================== SAVE/LOAD ====================
+        function saveGame() {
+            const save = {
+                crystals: gameState.crystals,
+                totalCrystals: gameState.totalCrystals,
+                nodes: gameState.nodes,
+                level: gameState.level,
+                xp: gameState.xp,
+                xpNeeded: gameState.xpNeeded,
+                income: gameState.income,
+                grid: gameState.grid,
+                achievements: gameState.achievements,
+                depth: gameState.depth
+            };
+            localStorage.setItem('lobstar_save', JSON.stringify(save));
+        }
+
+        function loadGame() {
+            const save = localStorage.getItem('lobstar_save');
+            if (save) {
+                const data = JSON.parse(save);
+                Object.assign(gameState, data);
+                createGrid();
+                updateUI();
+            }
+        }
+
+        // ==================== START ====================
+        document.addEventListener('DOMContentLoaded', init);
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                collectAll();
+            }
+            if (e.key >= '1' && e.key <= '6') {
+                const index = parseInt(e.key) - 1;
+                if (buildings[index]) selectBuilding(buildings[index].id);
+            }
+        });
+    </script>
+</body>
+</html>
